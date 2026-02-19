@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: clinicalrx-recipe-db
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: DATABASE_PATH
+        value: /data/recipe_database.db
+    disk:
+      name: sqlite-data
+      mountPath: /data
+      sizeGB: 1

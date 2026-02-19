@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClinicalRx Recipe Database</title>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+           background: #F0F4F8; color: #1E293B; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
+      color: white; padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { display: flex; align-items: center; gap: .75rem; }
+    .logo-icon { font-size: 1.6rem; }
+    .logo-text { font-size: 1.25rem; font-weight: 700; letter-spacing: -.3px; }
+    .logo-sub  { font-size: .75rem; opacity: .8; font-weight: 400; }
+    .header-stats { display: flex; gap: 1.5rem; }
+    .hstat { text-align: center; }
+    .hstat-val  { font-size: 1.4rem; font-weight: 700; line-height: 1; }
+    .hstat-label{ font-size: .65rem; opacity: .75; text-transform: uppercase; letter-spacing: .5px; }
+
+    /* ── Layout ── */
+    .layout { display: flex; max-width: 1400px; margin: 0 auto; padding: 1.5rem; gap: 1.5rem; }
+
+    /* ── Sidebar ── */
+    aside {
+      width: 240px; flex-shrink: 0;
+      background: white; border-radius: 12px;
+      padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      height: fit-content; position: sticky; top: 84px;
+    }
+    .filter-section { margin-bottom: 1.25rem; }
+    .filter-section:last-child { margin-bottom: 0; }
+    .filter-title {
+      font-size: .7rem; font-weight: 700; letter-spacing: .8px;
+      text-transform: uppercase; color: #64748B; margin-bottom: .6rem;
+    }
+    .filter-option {
+      display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem;
+      cursor: pointer; padding: .3rem .5rem; border-radius: 6px;
+      transition: background .15s;
+    }
+    .filter-option:hover { background: #F1F5F9; }
+    .filter-option input[type=radio] { accent-color: #2563EB; cursor: pointer; }
+    .filter-option label { font-size: .85rem; cursor: pointer; color: #334155; }
+    .filter-divider { height: 1px; background: #E2E8F0; margin: .75rem 0; }
+
+    /* ── Search ── */
+    .search-wrap { margin-bottom: 1.5rem; position: relative; }
+    .search-wrap input {
+      width: 100%; padding: .75rem 1rem .75rem 2.8rem;
+      border: 2px solid #E2E8F0; border-radius: 10px;
+      font-size: .95rem; outline: none; background: white;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .search-wrap input:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+    .search-icon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%);
+                   color: #94A3B8; font-size: 1rem; pointer-events: none; }
+
+    /* ── Grid & Cards ── */
+    .main { flex: 1; min-width: 0; }
+    .grid-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .result-count { font-size: .85rem; color: #64748B; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: white; border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      cursor: pointer; transition: transform .15s, box-shadow .15s;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+
+    .card-top { padding: 1.1rem 1.1rem .8rem; flex: 1; }
+    .card-badges { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .7rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: .25rem;
+      font-size: .65rem; font-weight: 700; letter-spacing: .4px;
+      text-transform: uppercase; padding: .2rem .55rem;
+      border-radius: 20px;
+    }
+    .badge-sa     { background: #FEF3C7; color: #92400E; }
+    .badge-am     { background: #DBEAFE; color: #1E40AF; }
+    .badge-high   { background: #D1FAE5; color: #065F46; }
+    .badge-medium { background: #FEF9C3; color: #78350F; }
+    .badge-low    { background: #FEE2E2; color: #991B1B; }
+    .badge-disease{ background: #F3E8FF; color: #5B21B6; }
+
+    .card-title { font-size: 1rem; font-weight: 700; color: #0F172A;
+                  margin-bottom: .4rem; line-height: 1.3; }
+    .card-desc  { font-size: .8rem; color: #64748B; line-height: 1.5;
+                  display: -webkit-box; -webkit-line-clamp: 2;
+                  -webkit-box-orient: vertical; overflow: hidden; }
+
+    .card-nutrition {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: .3rem; padding: .75rem 1.1rem; background: #F8FAFC;
+      border-top: 1px solid #E2E8F0;
+    }
+    .nutri-item { text-align: center; }
+    .nutri-val   { font-size: .9rem; font-weight: 700; color: #1E293B; }
+    .nutri-label { font-size: .6rem; color: #94A3B8; text-transform: uppercase;
+                   letter-spacing: .3px; }
+
+    .card-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .6rem 1.1rem; border-top: 1px solid #E2E8F0;
+      background: #FAFAFA;
+    }
+    .meta-item { display: flex; align-items: center; gap: .3rem;
+                 font-size: .75rem; color: #64748B; }
+
+    /* ── No Results ── */
+    .empty { text-align: center; padding: 4rem 2rem; color: #94A3B8; }
+    .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .empty h3 { font-size: 1.1rem; color: #64748B; margin-bottom: .5rem; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(15,23,42,.55); z-index: 200;
+      align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white; border-radius: 16px;
+      max-width: 800px; width: 100%;
+      max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      animation: slideUp .25s ease;
+    }
+    @keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .modal-header {
+      background: linear-gradient(135deg, #1D4ED8, #1E40AF);
+      color: white; padding: 1.5rem 1.75rem; border-radius: 16px 16px 0 0;
+      position: sticky; top: 0; z-index: 10;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .modal-title { font-size: 1.3rem; font-weight: 700; }
+    .modal-close {
+      background: rgba(255,255,255,.2); border: none; color: white;
+      width: 32px; height: 32px; border-radius: 50%;
+      cursor: pointer; font-size: 1.1rem; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; transition: background .15s;
+    }
+    .modal-close:hover { background: rgba(255,255,255,.35); }
+
+    .modal-body { padding: 1.75rem; }
+
+    .modal-section { margin-bottom: 1.75rem; }
+    .modal-section:last-child { margin-bottom: 0; }
+    .section-title {
+      font-size: .7rem; font-weight: 700; letter-spacing: .8px;
+      text-transform: uppercase; color: #2563EB; margin-bottom: .75rem;
+      padding-bottom: .4rem; border-bottom: 2px solid #DBEAFE;
+    }
+
+    /* Nutrition grid */
+    .nutrition-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: .75rem;
+    }
+    .nutri-box {
+      background: #F8FAFC; border-radius: 10px; padding: .75rem;
+      text-align: center; border: 1px solid #E2E8F0;
+    }
+    .nutri-box-val   { font-size: 1.3rem; font-weight: 700; color: #1D4ED8; }
+    .nutri-box-label { font-size: .72rem; color: #64748B; margin-top: .2rem; }
+    .gi-badge {
+      display: inline-flex; align-items: center; gap: .4rem;
+      font-size: .8rem; padding: .3rem .8rem; border-radius: 20px;
+      font-weight: 600;
+    }
+    .gi-low  { background: #D1FAE5; color: #065F46; }
+    .gi-med  { background: #FEF3C7; color: #92400E; }
+    .gi-high { background: #FEE2E2; color: #991B1B; }
+
+    /* Ingredients */
+    .ing-list { list-style: none; display: flex; flex-direction: column; gap: .4rem; }
+    .ing-item {
+      display: flex; align-items: center; gap: .6rem;
+      font-size: .87rem; padding: .5rem .75rem;
+      background: #F8FAFC; border-radius: 8px;
+    }
+    .ing-dot { width: 8px; height: 8px; border-radius: 50%; background: #2563EB; flex-shrink: 0; }
+    .ing-name { font-weight: 600; color: #1E293B; }
+    .ing-qty  { color: #64748B; margin-left: auto; font-size: .8rem; }
+
+    /* Instructions */
+    .instructions-text {
+      font-size: .9rem; line-height: 1.8; color: #334155;
+      white-space: pre-wrap;
+    }
+
+    /* Health claims */
+    .claim-item {
+      background: #F0FDF4; border-left: 3px solid #059669;
+      padding: .75rem 1rem; border-radius: 0 8px 8px 0;
+      margin-bottom: .6rem;
+    }
+    .claim-text   { font-size: .87rem; color: #134E4A; line-height: 1.5; margin-bottom: .3rem; }
+    .claim-source { font-size: .75rem; color: #047857; }
+    .claim-doi    { font-family: monospace; font-size: .7rem; color: #6B7280; }
+
+    /* Meta row */
+    .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+    .meta-row {
+      display: flex; align-items: center; gap: .6rem;
+      background: #F8FAFC; border-radius: 8px; padding: .6rem .75rem;
+    }
+    .meta-row-icon { font-size: 1rem; }
+    .meta-row-label{ font-size: .7rem; color: #94A3B8; }
+    .meta-row-val  { font-size: .87rem; font-weight: 600; color: #1E293B; }
+
+    /* Validator */
+    .validator-card {
+      display: flex; align-items: center; gap: .75rem;
+      background: #EFF6FF; border-radius: 10px; padding: .85rem 1rem;
+    }
+    .validator-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: #2563EB; color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; font-weight: 700; flex-shrink: 0;
+    }
+    .validator-name  { font-size: .9rem; font-weight: 700; color: #1E293B; }
+    .validator-creds { font-size: .78rem; color: #2563EB; font-weight: 600; }
+    .validator-spec  { font-size: .75rem; color: #64748B; }
+
+    /* Loading spinner */
+    .spinner {
+      width: 36px; height: 36px; border: 3px solid #E2E8F0;
+      border-top-color: #2563EB; border-radius: 50%;
+      animation: spin .6s linear infinite; margin: 3rem auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .layout { flex-direction: column; padding: 1rem; }
+      aside { width: 100%; position: static; }
+      .header-stats { display: none; }
+      .nutrition-grid { grid-template-columns: repeat(2, 1fr); }
+      .meta-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">
+    <span class="logo-icon">🏥</span>
+    <div>
+      <div class="logo-text">ClinicalRx Recipe Database</div>
+      <div class="logo-sub">Evidence-based · Culturally Sensitive · Clinician-ready</div>
+    </div>
+  </div>
+  <div class="header-stats" id="headerStats">
+    <div class="hstat"><div class="hstat-val" id="statTotal">—</div><div class="hstat-label">Recipes</div></div>
+    <div class="hstat"><div class="hstat-val" id="statSA">—</div><div class="hstat-label">South Asian</div></div>
+    <div class="hstat"><div class="hstat-val" id="statAM">—</div><div class="hstat-label">American</div></div>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ── -->
+<div class="layout">
+
+  <!-- ── SIDEBAR ── -->
+  <aside>
+    <div class="filter-section">
+      <div class="filter-title">Cuisine</div>
+      <label class="filter-option"><input type="radio" name="cuisine" value="all" checked /><label>All Cuisines</label></label>
+      <label class="filter-option"><input type="radio" name="cuisine" value="South Asian" /><label>South Asian</label></label>
+      <label class="filter-option"><input type="radio" name="cuisine" value="American" /><label>American</label></label>
+    </div>
+    <div class="filter-divider"></div>
+
+    <div class="filter-section">
+      <div class="filter-title">Condition</div>
+      <label class="filter-option"><input type="radio" name="disease" value="all" checked /><label>All Conditions</label></label>
+      <label class="filter-option"><input type="radio" name="disease" value="diabetes" /><label>🩸 Diabetes</label></label>
+      <label class="filter-option"><input type="radio" name="disease" value="hypertension" /><label>💓 Hypertension</label></label>
+      <label class="filter-option"><input type="radio" name="disease" value="cardiovascular" /><label>❤️ Cardiovascular</label></label>
+    </div>
+    <div class="filter-divider"></div>
+
+    <div class="filter-section">
+      <div class="filter-title">Skill Level</div>
+      <label class="filter-option"><input type="radio" name="skill" value="all" checked /><label>Any Level</label></label>
+      <label class="filter-option"><input type="radio" name="skill" value="beginner" /><label>Beginner</label></label>
+      <label class="filter-option"><input type="radio" name="skill" value="intermediate" /><label>Intermediate</label></label>
+      <label class="filter-option"><input type="radio" name="skill" value="advanced" /><label>Advanced</label></label>
+    </div>
+    <div class="filter-divider"></div>
+
+    <div class="filter-section">
+      <div class="filter-title">Evidence Level</div>
+      <label class="filter-option"><input type="radio" name="evidence" value="all" checked /><label>Any</label></label>
+      <label class="filter-option"><input type="radio" name="evidence" value="high" /><label>🟢 High</label></label>
+      <label class="filter-option"><input type="radio" name="evidence" value="medium" /><label>🟡 Medium</label></label>
+      <label class="filter-option"><input type="radio" name="evidence" value="low" /><label>🔴 Low</label></label>
+    </div>
+  </aside>
+
+  <!-- ── MAIN CONTENT ── -->
+  <main class="main">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search by name, ingredient, or condition…" />
+    </div>
+
+    <div class="grid-header">
+      <span class="result-count" id="resultCount">Loading…</span>
+    </div>
+
+    <div class="grid" id="recipeGrid">
+      <div class="spinner"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ── MODAL ── -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <div class="modal-header" id="modalHeader">
+      <div>
+        <div id="modalBadges" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.6rem;"></div>
+        <div class="modal-title" id="modalTitle"></div>
+      </div>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="spinner"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let recipes   = [];
+let debounce  = null;
+const filters = { cuisine:"all", disease:"all", skill:"all", evidence:"all" };
+
+// ── Helpers ────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function giLabel(gi) {
+  if (gi == null || gi < 0) return "";
+  if (gi === 0)  return `<span class="gi-badge gi-low">GI: N/A</span>`;
+  if (gi <= 55)  return `<span class="gi-badge gi-low">GI ${gi} — Low</span>`;
+  if (gi <= 70)  return `<span class="gi-badge gi-med">GI ${gi} — Med</span>`;
+  return           `<span class="gi-badge gi-high">GI ${gi} — High</span>`;
+}
+
+function evidenceBadge(ev) {
+  const map = { high: "badge-high", medium: "badge-medium", low: "badge-low" };
+  const icon = ev === "high" ? "🟢" : ev === "medium" ? "🟡" : "🔴";
+  return `<span class="badge ${map[ev] || ''}">${icon} ${ev} evidence</span>`;
+}
+
+function cuisineBadge(origin) {
+  const cls = origin === "South Asian" ? "badge-sa" : "badge-am";
+  const icon = origin === "South Asian" ? "🍛" : "🦅";
+  return `<span class="badge ${cls}">${icon} ${origin}</span>`;
+}
+
+function diseaseBadges(tags) {
+  const icons = { diabetes:"🩸", hypertension:"💓", cardiovascular:"❤️" };
+  return tags.map(t =>
+    `<span class="badge badge-disease">${icons[t]||''} ${t}</span>`
+  ).join("");
+}
+
+function skillIcon(sk) {
+  return sk === "beginner" ? "⭐" : sk === "intermediate" ? "⭐⭐" : "⭐⭐⭐";
+}
+
+// ── Load Stats ──────────────────────────────────────────
+async function loadStats() {
+  const data = await fetch("/api/stats").then(r => r.json());
+  $("statTotal").textContent = data.total_recipes;
+  const sa = data.by_cuisine.find(c => c.cultural_origin === "South Asian");
+  const am = data.by_cuisine.find(c => c.cultural_origin === "American");
+  $("statSA").textContent = sa ? sa.count : 0;
+  $("statAM").textContent = am ? am.count : 0;
+}
+
+// ── Fetch & Render Cards ───────────────────────────────
+async function loadRecipes() {
+  const search = $("searchInput").value.trim();
+  const params = new URLSearchParams();
+  if (filters.cuisine  !== "all") params.set("cuisine",  filters.cuisine);
+  if (filters.disease  !== "all") params.set("disease",  filters.disease);
+  if (filters.skill    !== "all") params.set("skill",    filters.skill);
+  if (filters.evidence !== "all") params.set("evidence", filters.evidence);
+  if (search) params.set("search", search);
+
+  const data = await fetch(`/api/recipes?${params}`).then(r => r.json());
+  recipes = data;
+  renderGrid(data);
+}
+
+function renderGrid(data) {
+  const grid = $("recipeGrid");
+  $("resultCount").textContent = `${data.length} recipe${data.length !== 1 ? "s" : ""} found`;
+
+  if (data.length === 0) {
+    grid.innerHTML = `
+      <div class="empty" style="grid-column:1/-1">
+        <div class="empty-icon">🔍</div>
+        <h3>No recipes found</h3>
+        <p>Try adjusting your filters or search terms.</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = data.map(r => `
+    <div class="card" onclick="openRecipe(${r.id})">
+      <div class="card-top">
+        <div class="card-badges">
+          ${cuisineBadge(r.cultural_origin)}
+          ${evidenceBadge(r.evidence_level)}
+          ${diseaseBadges(r.disease_tags)}
+        </div>
+        <div class="card-title">${r.title}</div>
+        <div class="card-desc">${r.description || ""}</div>
+      </div>
+      <div class="card-nutrition">
+        <div class="nutri-item">
+          <div class="nutri-val">${Math.round(r.calories_per_serving)}</div>
+          <div class="nutri-label">Kcal</div>
+        </div>
+        <div class="nutri-item">
+          <div class="nutri-val">${r.protein_per_serving}g</div>
+          <div class="nutri-label">Protein</div>
+        </div>
+        <div class="nutri-item">
+          <div class="nutri-val">${r.fiber_per_serving}g</div>
+          <div class="nutri-label">Fiber</div>
+        </div>
+        <div class="nutri-item">
+          <div class="nutri-val">${r.glycemic_index ?? "—"}</div>
+          <div class="nutri-label">GI</div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <span class="meta-item">⏱ ${(r.prep_time_minutes||0) + (r.cook_time_minutes||0)} min</span>
+        <span class="meta-item">${skillIcon(r.skill_level)} ${r.skill_level}</span>
+        <span class="meta-item">💰 $${r.cost_estimate_usd?.toFixed(2)}</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+// ── Open Recipe Modal ──────────────────────────────────
+async function openRecipe(id) {
+  const overlay = $("modalOverlay");
+  overlay.classList.add("open");
+  $("modalBody").innerHTML = `<div class="spinner"></div>`;
+  $("modalBadges").innerHTML = "";
+  $("modalTitle").textContent = "Loading…";
+
+  const r = await fetch(`/api/recipes/${id}`).then(res => res.json());
+
+  $("modalTitle").textContent = r.title;
+  $("modalBadges").innerHTML = cuisineBadge(r.cultural_origin) + evidenceBadge(r.evidence_level) + diseaseBadges(r.disease_tags);
+
+  const ingHTML = r.ingredients.map(i =>
+    `<li class="ing-item">
+       <span class="ing-dot"></span>
+       <span class="ing-name">${i.name}</span>
+       <span class="ing-qty">${i.quantity} ${i.unit}</span>
+     </li>`
+  ).join("");
+
+  const claimsHTML = r.health_claims.map(c =>
+    `<div class="claim-item">
+       <div class="claim-text">${c.claim}</div>
+       <div class="claim-source">📄 ${c.evidence_source}</div>
+       ${c.doi ? `<div class="claim-doi">DOI: ${c.doi}</div>` : ""}
+     </div>`
+  ).join("");
+
+  const validatorHTML = r.validator ? `
+    <div class="validator-card">
+      <div class="validator-avatar">${r.validator.name.split(" ").map(w=>w[0]).join("").slice(0,2)}</div>
+      <div>
+        <div class="validator-name">${r.validator.name}</div>
+        <div class="validator-creds">${r.validator.credentials}</div>
+        <div class="validator-spec">${r.validator.specialization} · ${r.validator.institution}</div>
+      </div>
+    </div>
+  ` : "<p style='color:#94A3B8;font-size:.85rem'>Not yet validated.</p>";
+
+  const sourceHTML = r.source ? `
+    <div class="meta-row">
+      <span class="meta-row-icon">🔗</span>
+      <div>
+        <div class="meta-row-label">Source</div>
+        <div class="meta-row-val">${r.source.title}</div>
+      </div>
+      <div style="margin-left:auto;font-size:.7rem;background:#DBEAFE;color:#1E40AF;padding:.15rem .5rem;border-radius:12px;font-weight:700;text-transform:uppercase;">${r.source.source_type}</div>
+    </div>
+    <div class="meta-row" style="margin-top:.5rem">
+      <span class="meta-row-icon">⭐</span>
+      <div>
+        <div class="meta-row-label">Credibility Score</div>
+        <div class="meta-row-val">${r.source.credibility_score} / 10</div>
+      </div>
+    </div>
+  ` : "";
+
+  $("modalBody").innerHTML = `
+    <p style="font-size:.9rem;color:#475569;line-height:1.6;margin-bottom:1.5rem">${r.description || ""}</p>
+
+    <!-- Quick meta -->
+    <div class="modal-section">
+      <div class="section-title">At a Glance</div>
+      <div class="meta-grid">
+        <div class="meta-row"><span class="meta-row-icon">⏱</span><div><div class="meta-row-label">Prep Time</div><div class="meta-row-val">${r.prep_time_minutes} min</div></div></div>
+        <div class="meta-row"><span class="meta-row-icon">🍳</span><div><div class="meta-row-label">Cook Time</div><div class="meta-row-val">${r.cook_time_minutes} min</div></div></div>
+        <div class="meta-row"><span class="meta-row-icon">🍽</span><div><div class="meta-row-label">Servings</div><div class="meta-row-val">${r.servings}</div></div></div>
+        <div class="meta-row"><span class="meta-row-icon">${skillIcon(r.skill_level)}</span><div><div class="meta-row-label">Skill Level</div><div class="meta-row-val" style="text-transform:capitalize">${r.skill_level}</div></div></div>
+        <div class="meta-row"><span class="meta-row-icon">💰</span><div><div class="meta-row-label">Est. Cost</div><div class="meta-row-val">$${r.cost_estimate_usd?.toFixed(2)}</div></div></div>
+        <div class="meta-row"><span class="meta-row-icon">📊</span><div><div class="meta-row-label">Glycemic Index</div><div class="meta-row-val">${giLabel(r.glycemic_index)}</div></div></div>
+      </div>
+    </div>
+
+    <!-- Nutrition -->
+    <div class="modal-section">
+      <div class="section-title">Nutrition Per Serving</div>
+      <div class="nutrition-grid">
+        <div class="nutri-box"><div class="nutri-box-val">${Math.round(r.calories_per_serving)}</div><div class="nutri-box-label">Calories (kcal)</div></div>
+        <div class="nutri-box"><div class="nutri-box-val">${r.protein_per_serving}g</div><div class="nutri-box-label">Protein</div></div>
+        <div class="nutri-box"><div class="nutri-box-val">${r.carbs_per_serving}g</div><div class="nutri-box-label">Carbohydrates</div></div>
+        <div class="nutri-box"><div class="nutri-box-val">${r.fat_per_serving}g</div><div class="nutri-box-label">Total Fat</div></div>
+        <div class="nutri-box"><div class="nutri-box-val">${r.fiber_per_serving}g</div><div class="nutri-box-label">Dietary Fiber</div></div>
+        <div class="nutri-box"><div class="nutri-box-val">${r.sodium_per_serving}mg</div><div class="nutri-box-label">Sodium</div></div>
+      </div>
+    </div>
+
+    <!-- Ingredients -->
+    <div class="modal-section">
+      <div class="section-title">Ingredients</div>
+      <ul class="ing-list">${ingHTML}</ul>
+    </div>
+
+    <!-- Instructions -->
+    <div class="modal-section">
+      <div class="section-title">Instructions</div>
+      <div class="instructions-text">${r.instructions}</div>
+    </div>
+
+    <!-- Health Claims -->
+    ${r.health_claims.length ? `
+    <div class="modal-section">
+      <div class="section-title">Evidence &amp; Health Claims</div>
+      ${claimsHTML}
+    </div>` : ""}
+
+    <!-- Validator -->
+    <div class="modal-section">
+      <div class="section-title">Expert Validator</div>
+      ${validatorHTML}
+    </div>
+
+    <!-- Source -->
+    ${sourceHTML ? `<div class="modal-section"><div class="section-title">Source</div>${sourceHTML}</div>` : ""}
+  `;
+}
+
+// ── Event Listeners ────────────────────────────────────
+$("searchInput").addEventListener("input", () => {
+  clearTimeout(debounce);
+  debounce = setTimeout(loadRecipes, 280);
+});
+
+document.querySelectorAll("input[type=radio]").forEach(el => {
+  el.addEventListener("change", () => {
+    filters[el.name] = el.value;
+    loadRecipes();
+  });
+});
+
+$("modalClose").addEventListener("click", () => {
+  $("modalOverlay").classList.remove("open");
+});
+$("modalOverlay").addEventListener("click", e => {
+  if (e.target === $("modalOverlay")) $("modalOverlay").classList.remove("open");
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $("modalOverlay").classList.remove("open");
+});
+
+// ── Init ───────────────────────────────────────────────
+loadStats();
+loadRecipes();
+</script>
+</body>
+</html>
